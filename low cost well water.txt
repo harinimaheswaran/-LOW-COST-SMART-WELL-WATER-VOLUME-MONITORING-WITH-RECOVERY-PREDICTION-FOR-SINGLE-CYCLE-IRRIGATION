@@ -1,0 +1,97 @@
+#define BLYNK_TEMPLATE_ID "TMPL3s7fwESkO" #define BLYNK_TEMPLATE_NAME "Well Control"
+#define	BLYNK_AUTH_TOKEN
+"NAZRRq7P1bBOWke1fIDa8xkB1eMO5BaH"
+
+
+#include <ESP8266WiFi.h> #include <BlynkSimpleEsp8266.h> #include <ThingSpeak.h>
+
+WiFiClient client;
+
+
+unsigned long channelID = 2754823;
+const char* writeAPIKey = "Y0QBJ6XRH46QAVPM";
+
+
+char ssid[] = "project"; char pass[] = "123456782";
+
+#define VALVE0 D4 // Motor ✅Changed from D1 to D4 #define VALVE1 D2
+#define VALVE2 D3 #define TRIG_PIN D5 #define ECHO_PIN D6
+
+#define RELAY_ON LOW #define RELAY_OFF HIGH
+
+int	motorState	= 0; float waterDistance = 0;
+ 
+BlynkTimer timer;
+
+
+// ---------- Distance Sensor ---------- float getDistance() { digitalWrite(TRIG_PIN, LOW); delayMicroseconds(2); digitalWrite(TRIG_PIN, HIGH); delayMicroseconds(10); digitalWrite(TRIG_PIN, LOW);
+
+long duration = pulseIn(ECHO_PIN, HIGH, 15000); if (duration == 0) return -1;
+return duration * 0.034 / 2;
+}
+
+
+// ---------- ThingSpeak Upload Every 15 Sec ---------- void sendToThingSpeak() {
+float d = getDistance(); if (d > 0) { waterDistance = d;
+}
+
+
+ThingSpeak.setField(1, motorState); ThingSpeak.setField(2, waterDistance);
+
+int result = ThingSpeak.writeFields(channelID, writeAPIKey);
+}
+
+
+//	Setup
+void setup() {
+ 
+pinMode(VALVE0, OUTPUT); digitalWrite(VALVE0, RELAY_OFF); pinMode(VALVE1, OUTPUT); digitalWrite(VALVE1, RELAY_OFF); pinMode(VALVE2, OUTPUT); digitalWrite(VALVE2, RELAY_OFF);
+
+pinMode(TRIG_PIN, OUTPUT); pinMode(ECHO_PIN, INPUT);
+
+WiFi.mode(WIFI_STA); WiFi.setSleepMode(WIFI_NONE_SLEEP); WiFi.begin(ssid, pass);
+
+while (WiFi.status() != WL_CONNECTED) { delay(300);
+}
+
+
+Blynk.config(BLYNK_AUTH_TOKEN); Blynk.connect(3500);
+
+ThingSpeak.begin(client);
+
+
+timer.setInterval(15000L, sendToThingSpeak);
+}
+
+
+// ---------- Blynk Reconnect ---------- BLYNK_CONNECTED() {
+Blynk.syncVirtual(V0); Blynk.syncVirtual(V1); Blynk.syncVirtual(V2);
+}
+ 
+// ---------- V0 = Motor (D4) ---------- BLYNK_WRITE(V0) {
+motorState = param.asInt();
+
+
+if (motorState == 1) {
+digitalWrite(VALVE0, RELAY_ON);	// Motor ON
+} else {
+digitalWrite(VALVE0, RELAY_OFF); // Motor OFF
+}
+}
+
+
+// ---------- V1 = Valve 1 (D2) ---------- BLYNK_WRITE(V1) {
+int state = param.asInt();
+digitalWrite(VALVE1, state ? RELAY_ON : RELAY_OFF);
+}
+
+
+// ---------- V2 = Valve 2 (D3) ---------- BLYNK_WRITE(V2) {
+int state = param.asInt();
+digitalWrite(VALVE2, state ? RELAY_ON : RELAY_OFF);
+}
+
+
+//	Main Loop void loop() { Blynk.run();
+timer.run();
+}
